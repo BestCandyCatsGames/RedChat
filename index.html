@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RedChat</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --rc-bg-main: #1e1f22;
+      --rc-bg-top: #232428;
+      --rc-grad-left: #2b2d31;
+      --rc-grad-right: #2b2d31;
+      --rc-grad-bottom: #1e1f22;
+      --rc-grad-center: #313338;
+      --rc-accent: #5865f2;
+      --rc-text: #f2f3f5;
+      --rc-muted: #949ba4;
+      --rc-border: rgba(255, 255, 255, 0.07);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--rc-bg-main);
+      color: var(--rc-text);
+      overflow-x: hidden;
+    }
+
+    /* Custom multi-directional ambient theme */
+    .rc-shell {
+      background:
+        radial-gradient(circle at 0% 50%, color-mix(in srgb, var(--rc-grad-left) 85%, transparent), transparent 55%),
+        radial-gradient(circle at 100% 50%, color-mix(in srgb, var(--rc-grad-right) 85%, transparent), transparent 55%),
+        radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--rc-grad-bottom) 90%, transparent), transparent 55%),
+        radial-gradient(circle at 50% 45%, var(--rc-grad-center), var(--rc-bg-main));
+    }
+
+    .rc-topbar {
+      background-color: var(--rc-bg-top);
+      border-bottom: 1px solid var(--rc-border);
+    }
+
+    .rc-sidebar {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--rc-grad-left) 95%, #000 5%), color-mix(in srgb, var(--rc-grad-bottom) 92%, #000 8%));
+      border-right: 1px solid var(--rc-border);
+    }
+
+    .rc-rightpanel {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--rc-grad-right) 95%, #000 5%), color-mix(in srgb, var(--rc-grad-bottom) 92%, #000 8%));
+      border-left: 1px solid var(--rc-border);
+    }
+
+    .rc-card {
+      background-color: color-mix(in srgb, var(--rc-grad-center) 88%, #000 12%);
+      border: 1px solid var(--rc-border);
+    }
+
+    .rc-input {
+      background-color: color-mix(in srgb, var(--rc-bg-main) 92%, #000 8%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--rc-text);
+    }
+    .rc-input:focus {
+      outline: none;
+      border-color: var(--rc-accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--rc-accent) 25%, transparent);
+    }
+
+    .rc-btn-accent {
+      background-color: var(--rc-accent);
+      color: #ffffff;
+    }
+    .rc-btn-accent:hover {
+      filter: brightness(1.08);
+    }
+
+    .rc-nav-active {
+      background-color: color-mix(in srgb, var(--rc-accent) 20%, transparent);
+      color: #ffffff;
+      border-color: color-mix(in srgb, var(--rc-accent) 45%, transparent);
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .toast-enter {
+      animation: slideIn 0.2s ease-out;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="rc-shell text-[#f2f3f5] antialiased selection:bg-[#5865f2]/40">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none px-2"></div>
+
+  <!-- Firebase / Global Error Banner -->
+  <div id="global-error-banner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-50 bg-red-600/95 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-xl border border-red-400/40 max-w-lg w-[92%] flex items-center justify-between gap-3">
+    <span id="global-error-text"></span>
+    <button id="global-error-close" class="p-1 hover:bg-white/15 rounded-lg" aria-label="Закрыть">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <!-- AUTH VIEW (Вход / Регистрация) -->
+  <div id="auth-view" class="min-h-screen w-full flex items-center justify-center p-4">
+    <div class="w-full max-w-md rc-card rounded-2xl p-6 sm:p-8 shadow-2xl">
+      <!-- Brand Header -->
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #ff3b3b, #2b7fff);">
+          <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">RedChat</h1>
+          <p class="text-xs text-[#949ba4]">Мессенджер и лента в реальном времени</p>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/25 mb-5">
+        <button id="tab-login" class="py-2 text-sm font-medium rounded-lg transition bg-[#5865f2] text-white">Вход</button>
+        <button id="tab-register" class="py-2 text-sm font-medium rounded-lg transition text-[#949ba4] hover:text-white">Регистрация</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-[#949ba4] mb-1.5">RcID или @username</label>
+          <input id="login-identifier" type="text" required placeholder="RcID-1234 или @username" class="rc-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#949ba4] mb-1.5">Пароль</label>
+          <input id="login-password" type="password" required placeholder="Введите пароль" class="rc-input w-full px-3.5 py-2.5 rounded-xl text-sm" />
+        </div>
+        <button type="submit" id="login-submit" class="rc-btn-accent w-full py-2.5 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          <span>Войти в аккаунт</span>
+        </button>
+      </form>
+
+      <!-- REGISTER FORM -->
+      <form id="register-form" class="hidden space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-[#949ba4] mb-1">@username</label>
+            <input id="reg-username" type="text" required placeholder="@name" class="rc-input w-full px-3 py-2 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#949ba4] mb-1">Отображаемое имя</label>
+            <input id="reg-display" type="text" required placeholder="Ваш ник" class="rc-input w-full px-3 py-2 rounded-xl text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-[#949ba4] mb-1">Ваш RcID</label>
+          <div class="flex items-center">
+            <span class="px-3 py-2 rounded-l-xl bg-black/35 border border-r-0 border-white/10 text-sm text-[#949ba4] font-mono select-none">RcID-</span>
+            <input id="reg-rcid-suffix" type="text" required placeholder="только цифры, например 67" class="rc-input w-full px-3 py-2 rounded-r-xl text-sm font-mono" />
+          </div>
+          <p class="text-[11px] text-[#949ba4] mt-1">Обычным пользователям доступны только цифры после RcID-</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-[#949ba4] mb-1">Пароль</label>
+          <input id="reg-password" type="password" required minlength="4" placeholder="Минимум 4 символа" class="rc-input w-full px-3 py-2 rounded-xl text-sm" />
+        </div>
+
+        <!-- Avatar Selector -->
+        <div>
+          <label class="block text-xs font-medium text-[#949ba4] mb-1.5">Аватарка (эмодзи или фото с устройства)</label>
+          <div class="flex items-center gap-3">
+            <div id="reg-avatar-preview" class="w-12 h-12 rounded-xl bg-black/35 border border-white/10 flex items-center justify-center text-2xl shrink-0 overflow-hidden">
+              <span>R</span>
+            </div>
+            <div class="flex-1 space-y-2">
+              <div class="flex flex-wrap gap-1.5" id="reg-emoji-presets"></div>
+              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium cursor-pointer transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Загрузить с устройства</span>
+                <input id="reg-avatar-file" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" id="register-submit" class="rc-btn-accent w-full py-2.5 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2 mt-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+          <span>Создать аккаунт</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP VIEW -->
+  <div id="app-view" class="hidden h-screen w-full flex flex-col overflow-hidden">
+    <!-- Top Bar -->
+    <header class="rc-topbar h-14 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="mobile-menu-btn" class="md:hidden p-2 rounded-lg hover:bg-white/10 text-[#949ba4] hover:text-white" aria-label="Меню">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background: linear-gradient(135deg, #ff3b3b, #2b7fff);">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <span class="font-bold text-base tracking-tight truncate">RedChat</span>
+      </div>
+
+      <!-- Primary Navigation -->
+      <nav class="flex items-center gap-1 sm:gap-1.5">
+        <button data-section="chats" class="nav-btn rc-nav-active border border-transparent px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="hidden sm:inline">Чаты</span>
+        </button>
+        <button data-section="feed" class="nav-btn border border-transparent px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-[#949ba4] hover:text-white flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+          <span class="hidden sm:inline">Лента</span>
+        </button>
+        <button data-section="friends" class="nav-btn border border-transparent px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-[#949ba4] hover:text-white flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="hidden sm:inline">Друзья</span>
+        </button>
+        <button data-section="settings" class="nav-btn border border-transparent px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-[#949ba4] hover:text-white flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="hidden sm:inline">Настройки</span>
+        </button>
+      </nav>
+
+      <!-- Current User Mini Chip -->
+      <div id="topbar-user" class="flex items-center gap-2 min-w-0 cursor-pointer hover:bg-white/5 px-2 py-1 rounded-lg transition"></div>
+    </header>
+
+    <!-- Main Body -->
+    <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+      <!-- SECTION: CHATS -->
+      <section id="section-chats" class="flex-1 flex min-w-0 min-h-0">
+        <!-- Sidebar (Channels & DMs) -->
+        <aside id="chats-sidebar" class="rc-sidebar w-72 max-w-[85vw] flex flex-col shrink-0 absolute md:relative inset-y-0 left-0 z-30 -translate-x-full md:translate-x-0 transition-transform duration-200">
+          <div class="p-3 border-b border-white/5 flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[#949ba4]">Чаты и каналы</span>
+            <div class="flex items-center gap-1">
+              <button id="btn-open-new-dm" title="Новое ЛС по RcID" class="p-1.5 rounded-lg hover:bg-white/10 text-[#949ba4] hover:text-white transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              </button>
+              <button id="btn-open-new-channel" title="Создать канал" class="p-1.5 rounded-lg hover:bg-white/10 text-[#949ba4] hover:text-white transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-2 space-y-4">
+            <!-- Channels List -->
+            <div>
+              <div class="px-2 mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#949ba4]">Каналы</div>
+              <div id="channels-list" class="space-y-0.5"></div>
+            </div>
+            <!-- DMs List -->
+            <div>
+              <div class="px-2 mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#949ba4]">Личные сообщения</div>
+              <div id="dms-list" class="space-y-0.5"></div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Chat Backdrop (Mobile) -->
+        <div id="sidebar-backdrop" class="hidden md:hidden fixed inset-0 bg-black/50 z-20"></div>
+
+        <!-- Chat Window -->
+        <main class="flex-1 flex flex-col min-w-0 min-h-0">
+          <!-- Chat Header -->
+          <div id="chat-header" class="h-12 px-4 border-b border-white/5 flex items-center justify-between gap-2 shrink-0 bg-black/10">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-sm font-semibold truncate text-[#949ba4]">Выберите или создайте чат</span>
+            </div>
+          </div>
+
+          <!-- Messages Area -->
+          <div id="messages-area" class="flex-1 overflow-y-auto p-4 space-y-3">
+            <div class="h-full flex flex-col items-center justify-center text-center text-[#949ba4] p-6">
+              <svg class="w-12 h-12 mb-3 opacity-35" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <p class="text-sm font-medium text-white/80">Пока нет открытых чатов</p>
+              <p class="text-xs mt-1 max-w-xs">Создайте новый канал или найдите друзей в разделе «Лента» → «Поиск дружбы».</p>
+            </div>
+          </div>
+
+          <!-- Reply Bar -->
+          <div id="reply-bar" class="hidden px-4 py-2 bg-black/25 border-t border-white/5 flex items-center justify-between gap-2 text-xs">
+            <div class="truncate text-[#949ba4]">
+              Ответ на: <span id="reply-preview-text" class="text-white font-medium"></span>
+            </div>
+            <button id="cancel-reply-btn" class="p-1 hover:bg-white/10 rounded-md text-[#949ba4] hover:text-white">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <!-- Composer -->
+          <form id="message-form" class="p-3 border-t border-white/5 bg-black/15 flex items-center gap-2 shrink-0">
+            <input id="message-input" type="text" disabled placeholder="Сначала выберите чат..." class="rc-input flex-1 px-4 py-2.5 rounded-xl text-sm disabled:opacity-50" />
+            <button id="message-send-btn" type="submit" disabled class="rc-btn-accent p-2.5 rounded-xl disabled:opacity-40 transition shrink-0" aria-label="Отправить">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </form>
+        </main>
+      </section>
+
+      <!-- SECTION: FEED (X / Reddit + Поиск дружбы) -->
+      <section id="section-feed" class="hidden flex-1 overflow-y-auto p-3 sm:p-6">
+        <div class="max-w-3xl mx-auto space-y-4">
+          <!-- Sub-tabs -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-1 p-1 rounded-xl bg-black/25 border border-white/5">
+              <button id="feed-subtab-posts" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-[#5865f2] text-white transition">Посты</button>
+              <button id="feed-subtab-friends" class="px-4 py-1.5 rounded-lg text-sm font-medium text-[#949ba4] hover:text-white transition">Поиск дружбы</button>
+            </div>
+            <div id="feed-sort-wrap" class="flex items-center gap-1 p-1 rounded-xl bg-black/25 border border-white/5 text-xs">
+              <button data-sort="new" class="feed-sort-btn px-3 py-1 rounded-lg bg-white/10 text-white font-medium">Свежие</button>
+              <button data-sort="popular" class="feed-sort-btn px-3 py-1 rounded-lg text-[#949ba4] hover:text-white font-medium">Популярные</button>
+            </div>
+          </div>
+
+          <!-- POSTS VIEW -->
+          <div id="feed-posts-view" class="space-y-4">
+            <!-- Create Post Card -->
+            <form id="create-post-form" class="rc-card rounded-2xl p-4 space-y-3">
+              <div class="text-sm font-semibold">Новый пост</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input id="post-title" type="text" placeholder="Заголовок (необязательно)" class="rc-input sm:col-span-2 px-3 py-2 rounded-xl text-sm" />
+                <input id="post-tag" type="text" placeholder="Тег (например, general)" class="rc-input px-3 py-2 rounded-xl text-sm" />
+              </div>
+              <textarea id="post-content" rows="3" required placeholder="Поделитесь мыслями..." class="rc-input w-full px-3 py-2 rounded-xl text-sm resize-none"></textarea>
+              <div class="flex justify-end">
+                <button type="submit" class="rc-btn-accent px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-1.5 transition">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  <span>Опубликовать</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Posts Feed -->
+            <div id="posts-list" class="space-y-3"></div>
+          </div>
+
+          <!-- FRIEND FINDER VIEW -->
+          <div id="feed-friends-view" class="hidden space-y-4">
+            <form id="friend-card-form" class="rc-card rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold">Анкета в «Поиск дружбы»</span>
+                <span id="friend-card-status" class="text-xs text-[#949ba4]">Не опубликована</span>
+              </div>
+              <textarea id="friend-card-bio" rows="2" required placeholder="Коротко о себе и ваших интересах..." class="rc-input w-full px-3 py-2 rounded-xl text-sm resize-none"></textarea>
+              <div class="flex justify-end">
+                <button type="submit" class="rc-btn-accent px-4 py-2 rounded-xl text-sm font-medium transition">Сохранить анкету</button>
+              </div>
+            </form>
+
+            <div id="friend-cards-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION: FRIENDS -->
+      <section id="section-friends" class="hidden flex-1 overflow-y-auto p-3 sm:p-6">
+        <div class="max-w-3xl mx-auto space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-lg font-bold">Мои друзья</h2>
+            <form id="add-friend-by-id-form" class="flex items-center gap-2">
+              <input id="add-friend-rcid-input" type="text" placeholder="RcID друга" class="rc-input px-3 py-1.5 rounded-xl text-sm font-mono w-44" />
+              <button type="submit" class="rc-btn-accent px-3.5 py-1.5 rounded-xl text-xs font-medium">Добавить</button>
+            </form>
+          </div>
+          <div id="friends-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- SECTION: SETTINGS -->
+      <section id="section-settings" class="hidden flex-1 overflow-y-auto p-3 sm:p-6">
+        <div class="max-w-3xl mx-auto space-y-5">
+          <h2 class="text-lg font-bold">Настройки</h2>
+
+          <!-- Profile Settings -->
+          <div class="rc-card rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold">Профиль</h3>
+              <button id="copy-rcid-btn" class="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-mono flex items-center gap-1.5 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span id="settings-rcid-label">RcID</span>
+              </button>
+            </div>
+
+            <form id="profile-form" class="space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div id="settings-avatar-preview" class="w-16 h-16 rounded-2xl bg-black/35 border border-white/10 flex items-center justify-center text-3xl shrink-0 overflow-hidden"></div>
+                <div class="space-y-2 flex-1">
+                  <div class="flex flex-wrap gap-1.5" id="settings-emoji-presets"></div>
+                  <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium cursor-pointer transition">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span>Загрузить новое фото</span>
+                    <input id="settings-avatar-file" type="file" accept="image/*" class="hidden" />
+                  </label>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-[#949ba4] mb-1">Отображаемое имя</label>
+                  <input id="settings-display" type="text" required class="rc-input w-full px-3 py-2 rounded-xl text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs text-[#949ba4] mb-1">@username</label>
+                  <input id="settings-username" type="text" disabled class="rc-input w-full px-3 py-2 rounded-xl text-sm opacity-60" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs text-[#949ba4] mb-1">О себе (Био)</label>
+                <textarea id="settings-bio" rows="2" class="rc-input w-full px-3 py-2 rounded-xl text-sm resize-none"></textarea>
+              </div>
+
+              <div class="flex justify-end">
+                <button type="submit" class="rc-btn-accent px-4 py-2 rounded-xl text-sm font-medium transition">Сохранить профиль</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 7 Custom HEX Colors -->
+          <div class="rc-card rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold">Цветовая тема (7 HEX-цветов)</h3>
+                <p class="text-xs text-[#949ba4]">Настройте фон и переливы под себя. Изменения сохраняются автоматически.</p>
+              </div>
+              <button id="reset-theme-btn" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium transition shrink-0">Сбросить на Discord</button>
+            </div>
+            <div id="theme-controls" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- Hidden Creator Admin Panel -->
+          <div id="admin-panel" class="hidden rc-card rounded-2xl p-5 space-y-4 border-red-500/30">
+            <div class="flex items-center gap-2">
+              <span id="admin-creator-badge"></span>
+              <h3 class="text-sm font-semibold">Админ-панель Создателя</h3>
+            </div>
+            <p class="text-xs text-[#949ba4]">Выдавайте или снимайте верификационные галочки по RcID пользователя.</p>
+            <form id="admin-verify-form" class="flex flex-col sm:flex-row gap-2.5">
+              <input id="admin-target-rcid" type="text" required placeholder="Например, RcID-67" class="rc-input flex-1 px-3 py-2 rounded-xl text-sm font-mono" />
+              <select id="admin-verify-type" class="rc-input px-3 py-2 rounded-xl text-sm">
+                <option value="none">Нет верификации</option>
+                <option value="blue">Синяя (Официальный)</option>
+                <option value="gold">Золотая (VIP / Автор)</option>
+                <option value="green">Зелёная (Модератор)</option>
+                <option value="purple">Фиолетовая (Тестер)</option>
+                <option value="creator">Красно-голубая (Создатель)</option>
+              </select>
+              <button type="submit" class="rc-btn-accent px-4 py-2 rounded-xl text-sm font-medium shrink-0">Применить</button>
+            </form>
+          </div>
+
+          <!-- Logout -->
+          <div class="rc-card rounded-2xl p-5 flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-semibold">Выход из аккаунта</h3>
+              <p class="text-xs text-[#949ba4]">Вы сможете снова войти по своему RcID или @username и паролю.</p>
+            </div>
+            <button id="logout-btn" class="px-4 py-2 rounded-xl bg-red-600/85 hover:bg-red-600 text-white text-sm font-medium flex items-center gap-1.5 transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>Выйти</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- MODAL: NEW CHANNEL -->
+  <div id="modal-new-channel" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <form id="new-channel-form" class="rc-card rounded-2xl p-5 w-full max-w-sm space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-sm">Создать канал</h3>
+        <button type="button" data-close-modal="modal-new-channel" class="p-1 hover:bg-white/10 rounded-lg text-[#949ba4]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <input id="new-channel-name" type="text" required placeholder="Название канала" class="rc-input w-full px-3 py-2 rounded-xl text-sm" />
+      <input id="new-channel-desc" type="text" placeholder="Описание (необязательно)" class="rc-input w-full px-3 py-2 rounded-xl text-sm" />
+      <button type="submit" class="rc-btn-accent w-full py-2 rounded-xl text-sm font-medium">Создать</button>
+    </form>
+  </div>
+
+  <!-- MODAL: NEW DM -->
+  <div id="modal-new-dm" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <form id="new-dm-form" class="rc-card rounded-2xl p-5 w-full max-w-sm space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-sm">Начать личный чат</h3>
+        <button type="button" data-close-modal="modal-new-dm" class="p-1 hover:bg-white/10 rounded-lg text-[#949ba4]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <input id="new-dm-rcid" type="text" required placeholder="Введите RcID собеседника" class="rc-input w-full px-3 py-2 rounded-xl text-sm font-mono" />
+      <button type="submit" class="rc-btn-accent w-full py-2 rounded-xl text-sm font-medium">Открыть диалог</button>
+    </form>
+  </div>
+
+  <!-- APPLICATION SCRIPT (ES Modules with Firebase v10) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
+      onSnapshot, query, orderBy, where, serverTimestamp, arrayUnion, arrayRemove
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =====================================================
+    // 1. FIREBASE INIT
+    // =====================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyAayTey8mxqT30xbs7S3u3gBVDwyVLdWfk",
+      authDomain: "my-messenger-87f80.firebaseapp.com",
+      projectId: "my-messenger-87f80",
+      storageBucket: "my-messenger-87f80.firebasestorage.app",
+      messagingSenderId: "739518082164",
+      appId: "1:739518082164:web:dc39342916db70d1d07521",
+      measurementId: "G-946TFD78BM"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Creator Constants
+    const CREATOR_RCID = "RcID-000000000001Yes";
+    const CREATOR_USERNAME = "best_candycatik0ffic";
+    const SALT = "RedChat_v1_Salt_#2026";
+    const EMOJI_PRESETS = ["🐱", "🔥", "⚡", "🎮", "🚀", "🎧", "🌙", "💎"];
+
+    // Theme Defaults (Discord)
+    const DEFAULT_THEME = {
+      "--rc-bg-main": "#1e1f22",
+      "--rc-bg-top": "#232428",
+      "--rc-grad-left": "#2b2d31",
+      "--rc-grad-right": "#2b2d31",
+      "--rc-grad-bottom": "#1e1f22",
+      "--rc-grad-center": "#313338",
+      "--rc-accent": "#5865f2"
+    };
+
+    const THEME_FIELDS = [
+      { key: "--rc-bg-main", label: "Основной цвет (фон)" },
+      { key: "--rc-bg-top", label: "Цвет сверху (шапка)" },
+      { key: "--rc-grad-left", label: "Перелив слева" },
+      { key: "--rc-grad-right", label: "Перелив справа" },
+      { key: "--rc-grad-bottom", label: "Перелив снизу" },
+      { key: "--rc-grad-center", label: "Перелив в центре" },
+      { key: "--rc-accent", label: "Доп. цвет (акцент)" }
+    ];
+
+    // =====================================================
+    // 2. STATE
+    // =====================================================
+    let currentUser = null;
+    let usersMap = new Map();
+    let channelsList = [];
+    let dmsList = [];
+    let postsList = [];
+    let friendCardsList = [];
+    let activeChat = null; // { type: 'channel'|'dm', id: string, title: string, otherId?: string }
+    let replyToMessage = null;
+    let feedSort = "new";
+    let unsubMessages = null;
+    let regAvatar = { type: "emoji", value: "🐱" };
+    let settingsAvatar = { type: "emoji", value: "🐱" };
+
+    // =====================================================
+    // 3. HELPERS (XSS, Hash, Avatar Compression, Badges)
+    // =====================================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeUsername(raw) {
+      return String(raw || "").trim().replace(/^@+/, "").toLowerCase();
+    }
+
+    async function hashPassword(password) {
+      const enc = new TextEncoder().encode(SALT + "::" + password);
+      const buf = await crypto.subtle.digest("SHA-256", enc);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const color = type === "error"
+        ? "bg-red-600/95 border-red-400/40"
+        : type === "success"
+          ? "bg-emerald-600/95 border-emerald-400/40"
+          : "bg-[#2b2d31]/95 border-white/15";
+      el.className = `toast-enter pointer-events-auto text-white text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-lg border ${color}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.25s";
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function showFirebaseError(err) {
+      console.error(err);
+      const msg = (err && err.code === "permission-denied")
+        ? "Нет доступа к Firestore. Откройте Firebase Console -> Firestore -> Rules и разрешите чтение/запись (тестовый режим)."
+        : (err && err.message ? err.message : "Ошибка соединения с Firebase");
+      const banner = document.getElementById("global-error-banner");
+      document.getElementById("global-error-text").textContent = msg;
+      banner.classList.remove("hidden");
+    }
+
+    document.getElementById("global-error-close").addEventListener("click", () => {
+      document.getElementById("global-error-banner").classList.add("hidden");
+    });
+
+    function getBadgeSvg(verifyType) {
+      if (!verifyType || verifyType === "none") return "";
+      const titles = {
+        creator: "Создатель RedChat",
+        blue: "Официальный аккаунт",
+        gold: "VIP / Создатель контента",
+        green: "Модератор",
+        purple: "Тестер"
+      };
+      const bg = {
+        creator: "linear-gradient(135deg, #ff3b3b, #2b7fff)",
+        blue: "#3b82f6",
+        gold: "#f59e0b",
+        green: "#10b981",
+        purple: "#8b5cf6"
+      }[verifyType];
+      if (!bg) return "";
+      return `<span title="${titles[verifyType] || "Верифицирован"}" class="inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 align-middle" style="background:${bg}">
+        <svg class="w-2.5 h-2.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </span>`;
+    }
+
+    function renderAvatarHtml(avatar, fallbackLetter = "R", sizeClass = "w-9 h-9 text-base") {
+      if (avatar && avatar.type === "image" && avatar.value) {
+        return `<img src="${escapeHtml(avatar.value)}" alt="" class="${sizeClass} rounded-xl object-cover shrink-0 bg-black/30" />`;
+      }
+      const txt = (avatar && avatar.value) ? escapeHtml(avatar.value) : escapeHtml(fallbackLetter);
+      return `<div class="${sizeClass} rounded-xl bg-black/35 border border-white/10 flex items-center justify-center shrink-0 select-none">${txt}</div>`;
+    }
+
+    function compressImageToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Не удалось прочитать файл"));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Неверный формат изображения"));
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const size = 128;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext("2d");
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL("image/jpeg", 0.8));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function formatTime(ts) {
+      if (!ts) return "";
+      const date = ts.toDate ? ts.toDate() : new Date(ts);
+      return date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("Скопировано: " + text, "success")).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      showToast("Скопировано: " + text, "success");
+    }
+
+    // =====================================================
+    // 4. THEME MANAGEMENT (7 HEX Colors)
+    // =====================================================
+    function loadTheme() {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem("redchat_theme") || "{}"); } catch {}
+      const merged = { ...DEFAULT_THEME, ...saved };
+      Object.entries(merged).forEach(([k, v]) => {
+        document.documentElement.style.setProperty(k, v);
+      });
+      return merged;
+    }
+
+    function saveTheme(themeObj) {
+      localStorage.setItem("redchat_theme", JSON.stringify(themeObj));
+      Object.entries(themeObj).forEach(([k, v]) => {
+        document.documentElement.style.setProperty(k, v);
+      });
+    }
+
+    function renderThemeControls() {
+      const current = loadTheme();
+      const wrap = document.getElementById("theme-controls");
+      wrap.innerHTML = THEME_FIELDS.map(f => `
+        <div class="p-3 rounded-xl bg-black/25 border border-white/5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-medium truncate">${f.label}</div>
+            <input data-hex-text="${f.key}" type="text" value="${escapeHtml(current[f.key])}" class="mt-1 bg-transparent text-[11px] font-mono text-[#949ba4] w-20 focus:outline-none focus:text-white" />
+          </div>
+          <input data-hex-picker="${f.key}" type="color" value="${escapeHtml(current[f.key])}" class="w-9 h-9 rounded-lg border-0 bg-transparent cursor-pointer shrink-0" />
+        </div>
+      `).join("");
+
+      wrap.querySelectorAll("[data-hex-picker]").forEach(picker => {
+        picker.addEventListener("input", (e) => {
+          const key = e.target.dataset.hexPicker;
+          const val = e.target.value;
+          const textInput = wrap.querySelector(`[data-hex-text="${key}"]`);
+          if (textInput) textInput.value = val;
+          const next = loadTheme();
+          next[key] = val;
+          saveTheme(next);
+        });
+      });
+
+      wrap.querySelectorAll("[data-hex-text]").forEach(inp => {
+        inp.addEventListener("change", (e) => {
+          const key = e.target.dataset.hexText;
+          let val = e.target.value.trim();
+          if (!/^#[0-9a-fA-F]{6}$/.test(val)) {
+            showToast("Введите корректный HEX, например #5865f2", "error");
+            return;
+          }
+          const picker = wrap.querySelector(`[data-hex-picker="${key}"]`);
+          if (picker) picker.value = val;
+          const next = loadTheme();
+          next[key] = val;
+          saveTheme(next);
+        });
+      });
+    }
+
+    document.getElementById("reset-theme-btn").addEventListener("click", () => {
+      saveTheme(DEFAULT_THEME);
+      renderThemeControls();
+      showToast("Тема сброшена на стандартный Discord", "success");
+    });
+
+    // =====================================================
+    // 5. AUTH UI & LOGIC
+    // =====================================================
+    function initEmojiPresets(containerId, onSelect) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = EMOJI_PRESETS.map(em => `
+        <button type="button" data-emoji="${em}" class="w-8 h-8 rounded-lg bg-black/30 hover:bg-white/15 border border-white/10 text-base flex items-center justify-center transition">${em}</button>
+      `).join("");
+      el.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => onSelect({ type: "emoji", value: btn.dataset.emoji }));
+      });
+    }
+
+    initEmojiPresets("reg-emoji-presets", (av) => {
+      regAvatar = av;
+      document.getElementById("reg-avatar-preview").innerHTML = renderAvatarHtml(regAvatar, "R", "w-12 h-12 text-2xl");
+    });
+    initEmojiPresets("settings-emoji-presets", (av) => {
+      settingsAvatar = av;
+      document.getElementById("settings-avatar-preview").innerHTML = renderAvatarHtml(settingsAvatar, "R", "w-16 h-16 text-3xl");
+    });
+
+    document.getElementById("reg-avatar-file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageToDataUrl(file);
+        regAvatar = { type: "image", value: dataUrl };
+        document.getElementById("reg-avatar-preview").innerHTML = renderAvatarHtml(regAvatar, "R", "w-12 h-12 text-2xl");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("settings-avatar-file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageToDataUrl(file);
+        settingsAvatar = { type: "image", value: dataUrl };
+        document.getElementById("settings-avatar-preview").innerHTML = renderAvatarHtml(settingsAvatar, "R", "w-16 h-16 text-3xl");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    // Auth Tabs
+    const tabLogin = document.getElementById("tab-login");
+    const tabReg = document.getElementById("tab-register");
+    const loginForm = document.getElementById("login-form");
+    const regForm = document.getElementById("register-form");
+
+    tabLogin.addEventListener("click", () => {
+      loginForm.classList.remove("hidden");
+      regForm.classList.add("hidden");
+      tabLogin.className = "py-2 text-sm font-medium rounded-lg transition bg-[#5865f2] text-white";
+      tabReg.className = "py-2 text-sm font-medium rounded-lg transition text-[#949ba4] hover:text-white";
+    });
+    tabReg.addEventListener("click", () => {
+      regForm.classList.remove("hidden");
+      loginForm.classList.add("hidden");
+      tabReg.className = "py-2 text-sm font-medium rounded-lg transition bg-[#5865f2] text-white";
+      tabLogin.className = "py-2 text-sm font-medium rounded-lg transition text-[#949ba4] hover:text-white";
+    });
+
+    // Register Submit
+    regForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rawUser = document.getElementById("reg-username").value.trim();
+      const username = normalizeUsername(rawUser);
+      const displayName = document.getElementById("reg-display").value.trim();
+      const suffix = document.getElementById("reg-rcid-suffix").value.trim();
+      const password = document.getElementById("reg-password").value;
+
+      if (!username || username.length < 2) {
+        return showToast("Введите корректный @username", "error");
+      }
+      if (!displayName) {
+        return showToast("Введите отображаемое имя", "error");
+      }
+      const rcId = "RcID-" + suffix;
+      const isCreatorId = rcId === CREATOR_RCID;
+
+      // Only Creator can use letters in RcID
+      if (!isCreatorId && !/^\d+$/.test(suffix)) {
+        return showToast("После RcID- можно вводить только цифры!", "error");
+      }
+      if (isCreatorId && username !== CREATOR_USERNAME) {
+        return showToast("Этот RcID зарезервирован за @Best_CandyCatik0ffic", "error");
+      }
+
+      try {
+        const submitBtn = document.getElementById("register-submit");
+        submitBtn.disabled = true;
+
+        // Check if RcID already exists
+        const existingDoc = await getDoc(doc(db, "users", rcId));
+        if (existingDoc.exists()) {
+          submitBtn.disabled = false;
+          return showToast(`ID ${rcId} уже занят! Выберите другой.`, "error");
+        }
+
+        // Check if username already exists
+        const q = query(collection(db, "users"), where("username", "==", username));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          submitBtn.disabled = false;
+          return showToast(`Ник @${username} уже занят!`, "error");
+        }
+
+        const passwordHash = await hashPassword(password);
+        const userData = {
+          rcId,
+          username,
+          displayName: isCreatorId ? (displayName || "Best_CandyCat") : displayName,
+          avatar: regAvatar,
+          bio: "",
+          passwordHash,
+          role: isCreatorId ? "creator" : "user",
+          verify: isCreatorId ? "creator" : "none",
+          friends: [],
+          createdAt: serverTimestamp()
+        };
+
+        await setDoc(doc(db, "users", rcId), userData);
+        localStorage.setItem("redchat_session_rcid", rcId);
+        currentUser = userData;
+        submitBtn.disabled = false;
+        showToast("Аккаунт успешно создан!", "success");
+        enterApp();
+      } catch (err) {
+        document.getElementById("register-submit").disabled = false;
+        showFirebaseError(err);
+      }
+    });
+
+    // Login Submit
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ident = document.getElementById("login-identifier").value.trim();
+      const password = document.getElementById("login-password").value;
+      if (!ident || !password) return;
+
+      try {
+        const submitBtn = document.getElementById("login-submit");
+        submitBtn.disabled = true;
+        let userDoc = null;
+
+        if (ident.startsWith("RcID-")) {
+          const d = await getDoc(doc(db, "users", ident));
+          if (d.exists()) userDoc = d.data();
+        } else {
+          const u = normalizeUsername(ident);
+          const q = query(collection(db, "users"), where("username", "==", u));
+          const snap = await getDocs(q);
+          if (!snap.empty) userDoc = snap.docs[0].data();
+        }
+
+        if (!userDoc) {
+          submitBtn.disabled = false;
+          return showToast("Пользователь не найден", "error");
+        }
+
+        const hash = await hashPassword(password);
+        if (hash !== userDoc.passwordHash) {
+          submitBtn.disabled = false;
+          return showToast("Неверный пароль", "error");
+        }
+
+        localStorage.setItem("redchat_session_rcid", userDoc.rcId);
+        currentUser = userDoc;
+        submitBtn.disabled = false;
+        showToast(`С возвращением, ${userDoc.displayName}!`, "success");
+        enterApp();
+      } catch (err) {
+        document.getElementById("login-submit").disabled = false;
+        showFirebaseError(err);
+      }
+    });
+
+    // Logout
+    document.getElementById("logout-btn").addEventListener("click", () => {
+      localStorage.removeItem("redchat_session_rcid");
+      currentUser = null;
+      location.reload();
+    });
+
+    // =====================================================
+    // 6. APP INIT & REALTIME LISTENERS
+    // =====================================================
+    function enterApp() {
+      document.getElementById("auth-view").classList.add("hidden");
+      document.getElementById("app-view").classList.remove("hidden");
+      renderTopbarUser();
+      renderSettingsProfile();
+      renderThemeControls();
+
+      // Show hidden creator panel only for CREATOR_RCID
+      const adminPanel = document.getElementById("admin-panel");
+      if (currentUser.rcId === CREATOR_RCID || currentUser.role === "creator") {
+        adminPanel.classList.remove("hidden");
+        document.getElementById("admin-creator-badge").innerHTML = getBadgeSvg("creator");
+      } else {
+        adminPanel.classList.add("hidden");
+      }
+
+      subscribeAll();
+    }
+
+    function renderTopbarUser() {
+      const el = document.getElementById("topbar-user");
+      el.innerHTML = `
+        ${renderAvatarHtml(currentUser.avatar, currentUser.displayName[0] || "R", "w-7 h-7 text-sm")}
+        <div class="hidden sm:flex items-center gap-1 min-w-0">
+          <span class="text-xs font-semibold truncate max-w-[110px]">${escapeHtml(currentUser.displayName)}</span>
+          ${getBadgeSvg(currentUser.verify)}
+        </div>
+      `;
+    }
+
+    document.getElementById("topbar-user").addEventListener("click", () => switchSection("settings"));
+
+    function subscribeAll() {
+      // Users
+      onSnapshot(collection(db, "users"), (snap) => {
+        usersMap.clear();
+        snap.forEach(d => {
+          const data = d.data();
+          usersMap.set(data.rcId, data);
+          if (currentUser && data.rcId === currentUser.rcId) {
+            currentUser = data;
+            renderTopbarUser();
+            renderFriends();
+          }
+        });
+        renderDMs();
+        renderPosts();
+        renderFriendCards();
+        renderFriends();
+      }, showFirebaseError);
+
+      // Channels
+      onSnapshot(query(collection(db, "channels"), orderBy("createdAt", "asc")), (snap) => {
+        channelsList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderChannels();
+      }, showFirebaseError);
+
+      // DMs involving current user
+      onSnapshot(query(collection(db, "dms"), where("members", "array-contains", currentUser.rcId)), (snap) => {
+        dmsList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderDMs();
+      }, showFirebaseError);
+
+      // Posts
+      onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc")), (snap) => {
+        postsList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderPosts();
+      }, showFirebaseError);
+
+      // Friend Finder Cards
+      onSnapshot(query(collection(db, "friend_cards"), orderBy("updatedAt", "desc")), (snap) => {
+        friendCardsList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderFriendCards();
+      }, showFirebaseError);
+    }
+
+    // Navigation
+    function switchSection(name) {
+      ["chats", "feed", "friends", "settings"].forEach(sec => {
+        document.getElementById(`section-${sec}`).classList.toggle("hidden", sec !== name);
+      });
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const active = btn.dataset.section === name;
+        btn.classList.toggle("rc-nav-active", active);
+        btn.classList.toggle("text-[#949ba4]", !active);
+      });
+      if (name === "settings") renderSettingsProfile();
+      closeMobileSidebar();
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchSection(btn.dataset.section));
+    });
+
+    // Mobile sidebar
+    const chatsSidebar = document.getElementById("chats-sidebar");
+    const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+    function closeMobileSidebar() {
+      chatsSidebar.classList.add("-translate-x-full");
+      sidebarBackdrop.classList.add("hidden");
+    }
+    document.getElementById("mobile-menu-btn").addEventListener("click", () => {
+      switchSection("chats");
+      chatsSidebar.classList.toggle("-translate-x-full");
+      sidebarBackdrop.classList.toggle("hidden");
+    });
+    sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+
+    // Modals
+    function openModal(id) { document.getElementById(id).classList.remove("hidden"); }
+    function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+    document.querySelectorAll("[data-close-modal]").forEach(btn => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+    });
+
+    // =====================================================
+    // 7. CHANNELS & DMs
+    // =====================================================
+    document.getElementById("btn-open-new-channel").addEventListener("click", () => openModal("modal-new-channel"));
+    document.getElementById("btn-open-new-dm").addEventListener("click", () => openModal("modal-new-dm"));
+
+    document.getElementById("new-channel-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("new-channel-name").value.trim();
+      const desc = document.getElementById("new-channel-desc").value.trim();
+      if (!name) return;
+      try {
+        const ref = await addDoc(collection(db, "channels"), {
+          name, desc, createdBy: currentUser.rcId, createdAt: serverTimestamp()
+        });
+        document.getElementById("new-channel-form").reset();
+        closeModal("modal-new-channel");
+        openChat("channel", ref.id, name);
+      } catch (err) {
+        showFirebaseError(err);
+      }
+    });
+
+    document.getElementById("new-dm-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const targetId = document.getElementById("new-dm-rcid").value.trim();
+      await startDM(targetId);
+      document.getElementById("new-dm-form").reset();
+      closeModal("modal-new-dm");
+    });
+
+    async function startDM(targetRcId) {
+      if (!targetRcId) return;
+      if (targetRcId === currentUser.rcId) return showToast("Нельзя открыть ЛС с самим собой", "error");
+      try {
+        const uSnap = await getDoc(doc(db, "users", targetRcId));
+        if (!uSnap.exists()) return showToast(`Пользователь ${targetRcId} не найден`, "error");
+        const pair = [currentUser.rcId, targetRcId].sort();
+        const dmId = pair.join("__");
+        await setDoc(doc(db, "dms", dmId), {
+          members: pair,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        const other = uSnap.data();
+        switchSection("chats");
+        openChat("dm", dmId, other.displayName, targetRcId);
+      } catch (err) {
+        showFirebaseError(err);
+      }
+    }
+
+    function renderChannels() {
+      const el = document.getElementById("channels-list");
+      if (channelsList.length === 0) {
+        el.innerHTML = `<div class="px-2 py-2 text-xs text-[#949ba4]/70">Каналов пока нет</div>`;
+        return;
+      }
+      el.innerHTML = channelsList.map(ch => {
+        const active = activeChat && activeChat.type === "channel" && activeChat.id === ch.id;
+        return `
+          <button data-ch-id="${escapeHtml(ch.id)}" data-ch-name="${escapeHtml(ch.name)}" class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 text-left text-sm transition ${active ? "bg-white/15 text-white font-medium" : "text-[#949ba4] hover:bg-white/5 hover:text-white"}">
+            <svg class="w-4 h-4 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+            <span class="truncate">${escapeHtml(ch.name)}</span>
+          </button>
+        `;
+      }).join("");
+      el.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          openChat("channel", btn.dataset.chId, btn.dataset.chName);
+          closeMobileSidebar();
+        });
+      });
+    }
+
+    function renderDMs() {
+      const el = document.getElementById("dms-list");
+      if (dmsList.length === 0) {
+        el.innerHTML = `<div class="px-2 py-2 text-xs text-[#949ba4]/70">Диалогов пока нет</div>`;
+        return;
+      }
+      el.innerHTML = dmsList.map(dm => {
+        const otherId = dm.members.find(m => m !== currentUser.rcId);
+        const other = usersMap.get(otherId) || { displayName: otherId, avatar: null, verify: "none" };
+        const active = activeChat && activeChat.type === "dm" && activeChat.id === dm.id;
+        return `
+          <button data-dm-id="${escapeHtml(dm.id)}" data-other-id="${escapeHtml(otherId)}" data-other-name="${escapeHtml(other.displayName)}" class="w-full px-2 py-1.5 rounded-lg flex items-center gap-2 text-left text-sm transition ${active ? "bg-white/15 text-white font-medium" : "text-[#949ba4] hover:bg-white/5 hover:text-white"}">
+            ${renderAvatarHtml(other.avatar, (other.displayName || "?")[0], "w-7 h-7 text-xs")}
+            <div class="flex items-center gap-1 min-w-0">
+              <span class="truncate">${escapeHtml(other.displayName)}</span>
+              ${getBadgeSvg(other.verify)}
+            </div>
+          </button>
+        `;
+      }).join("");
+      el.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          openChat("dm", btn.dataset.dmId, btn.dataset.otherName, btn.dataset.otherId);
+          closeMobileSidebar();
+        });
+      });
+    }
+
+    function openChat(type, id, title, otherId = null) {
+      activeChat = { type, id, title, otherId };
+      replyToMessage = null;
+      document.getElementById("reply-bar").classList.add("hidden");
+
+      const header = document.getElementById("chat-header");
+      if (type === "channel") {
+        header.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <svg class="w-4 h-4 text-[#949ba4] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+            <span class="font-semibold text-sm truncate">${escapeHtml(title)}</span>
+          </div>
+        `;
+      } else {
+        const other = usersMap.get(otherId) || { displayName: title, verify: "none", avatar: null };
+        header.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            ${renderAvatarHtml(other.avatar, (other.displayName || "?")[0], "w-6 h-6 text-xs")}
+            <span class="font-semibold text-sm truncate">${escapeHtml(other.displayName)}</span>
+            ${getBadgeSvg(other.verify)}
+            <span class="text-[11px] font-mono text-[#949ba4] hidden sm:inline">${escapeHtml(otherId || "")}</span>
+          </div>
+        `;
+      }
+
+      document.getElementById("message-input").disabled = false;
+      document.getElementById("message-input").placeholder = `Написать в ${type === "channel" ? "#" + title : title}...`;
+      document.getElementById("message-send-btn").disabled = false;
+
+      renderChannels();
+      renderDMs();
+
+      if (unsubMessages) unsubMessages();
+      const colName = type === "channel" ? "channels" : "dms";
+      const q = query(collection(db, colName, id, "messages"), orderBy("createdAt", "asc"));
+      unsubMessages = onSnapshot(q, (snap) => {
+        const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderMessages(msgs);
+      }, showFirebaseError);
+    }
+
+    function renderMessages(msgs) {
+      const area = document.getElementById("messages-area");
+      if (msgs.length === 0) {
+        area.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-[#949ba4]">Сообщений пока нет. Напишите первым.</div>`;
+        return;
+      }
+
+      area.innerHTML = msgs.map(m => {
+        const author = usersMap.get(m.senderId) || { displayName: m.senderName || m.senderId, avatar: m.senderAvatar || null, verify: "none" };
+        const isMine = m.senderId === currentUser.rcId;
+        const reactions = m.reactions || {};
+        const reactionHtml = Object.entries(reactions).filter(([, arr]) => arr && arr.length > 0).map(([key, arr]) => {
+          const reacted = arr.includes(currentUser.rcId);
+          return `<button data-react-msg="${escapeHtml(m.id)}" data-react-key="${escapeHtml(key)}" class="px-2 py-0.5 rounded-full text-[11px] border transition ${reacted ? "bg-[#5865f2]/25 border-[#5865f2]/60 text-white" : "bg-black/25 border-white/10 text-[#949ba4] hover:text-white"}">${escapeHtml(key)} ${arr.length}</button>`;
+        }).join("");
+
+        return `
+          <div class="group flex items-start gap-3 p-2 rounded-xl hover:bg-white/[0.03] transition">
+            ${renderAvatarHtml(author.avatar, (author.displayName || "?")[0], "w-9 h-9 text-base mt-0.5")}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-semibold">${escapeHtml(author.displayName)}</span>
+                ${getBadgeSvg(author.verify)}
+                <span class="text-[11px] text-[#949ba4] font-mono">${escapeHtml(formatTime(m.createdAt))}</span>
+              </div>
+              ${m.replyTo ? `<div class="mt-1 pl-2.5 border-l-2 border-[#5865f2]/60 text-xs text-[#949ba4] truncate">Ответ на <span class="text-white/80">${escapeHtml(m.replyTo.senderName)}</span>: ${escapeHtml(m.replyTo.text)}</div>` : ""}
+              <div class="text-sm text-[#dbdee1] break-words mt-0.5 whitespace-pre-wrap">${escapeHtml(m.text)}</div>
+              <div class="mt-1.5 flex items-center flex-wrap gap-1.5">
+                ${reactionHtml}
+                <div class="opacity-0 group-hover:opacity-100 transition flex items-center gap-1">
+                  <button data-reply-msg="${escapeHtml(m.id)}" data-reply-name="${escapeHtml(author.displayName)}" data-reply-text="${escapeHtml(m.text)}" title="Ответить" class="p-1 rounded-md hover:bg-white/10 text-[#949ba4] hover:text-white">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+                  </button>
+                  <button data-react-msg="${escapeHtml(m.id)}" data-react-key="+" title="Реакция +" class="px-1.5 py-0.5 rounded-md hover:bg-white/10 text-[11px] font-bold text-[#949ba4] hover:text-white">+</button>
+                  ${(isMine || currentUser.role === "creator") ? `
+                  <button data-del-msg="${escapeHtml(m.id)}" title="Удалить" class="p-1 rounded-md hover:bg-red-500/20 text-[#949ba4] hover:text-red-400">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                  </button>` : ""}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      area.scrollTop = area.scrollHeight;
+
+      // Reply buttons
+      area.querySelectorAll("[data-reply-msg]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          replyToMessage = {
+            id: btn.dataset.replyMsg,
+            senderName: btn.dataset.replyName,
+            text: btn.dataset.replyText.slice(0, 80)
+          };
+          document.getElementById("reply-preview-text").textContent = `${replyToMessage.senderName}: ${replyToMessage.text}`;
+          document.getElementById("reply-bar").classList.remove("hidden");
+          document.getElementById("message-input").focus();
+        });
+      });
+
+      // Reactions
+      area.querySelectorAll("[data-react-msg]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const msgId = btn.dataset.reactMsg;
+          const key = btn.dataset.reactKey;
+          const colName = activeChat.type === "channel" ? "channels" : "dms";
+          const ref = doc(db, colName, activeChat.id, "messages", msgId);
+          const snap = await getDoc(ref);
+          if (!snap.exists()) return;
+          const data = snap.data();
+          const reactions = data.reactions || {};
+          const list = new Set(reactions[key] || []);
+          if (list.has(currentUser.rcId)) list.delete(currentUser.rcId);
+          else list.add(currentUser.rcId);
+          reactions[key] = Array.from(list);
+          await updateDoc(ref, { reactions });
+        });
+      });
+
+      // Delete message
+      area.querySelectorAll("[data-del-msg]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const colName = activeChat.type === "channel" ? "channels" : "dms";
+          await deleteDoc(doc(db, colName, activeChat.id, "messages", btn.dataset.delMsg));
+        });
+      });
+    }
+
+    document.getElementById("cancel-reply-btn").addEventListener("click", () => {
+      replyToMessage = null;
+      document.getElementById("reply-bar").classList.add("hidden");
+    });
+
+    document.getElementById("message-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!activeChat) return;
+      const input = document.getElementById("message-input");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      const colName = activeChat.type === "channel" ? "channels" : "dms";
+      try {
+        await addDoc(collection(db, colName, activeChat.id, "messages"), {
+          text,
+          senderId: currentUser.rcId,
+          senderName: currentUser.displayName,
+          senderAvatar: currentUser.avatar || null,
+          replyTo: replyToMessage,
+          reactions: {},
+          createdAt: serverTimestamp()
+        });
+        replyToMessage = null;
+        document.getElementById("reply-bar").classList.add("hidden");
+      } catch (err) {
+        showFirebaseError(err);
+      }
+    });
+
+    // =====================================================
+    // 8. FEED (Posts + Comments + Поиск дружбы)
+    // =====================================================
+    const feedSubPosts = document.getElementById("feed-subtab-posts");
+    const feedSubFriends = document.getElementById("feed-subtab-friends");
+
+    feedSubPosts.addEventListener("click", () => {
+      document.getElementById("feed-posts-view").classList.remove("hidden");
+      document.getElementById("feed-friends-view").classList.add("hidden");
+      document.getElementById("feed-sort-wrap").classList.remove("hidden");
+      feedSubPosts.className = "px-4 py-1.5 rounded-lg text-sm font-medium bg-[#5865f2] text-white transition";
+      feedSubFriends.className = "px-4 py-1.5 rounded-lg text-sm font-medium text-[#949ba4] hover:text-white transition";
+    });
+    feedSubFriends.addEventListener("click", () => {
+      document.getElementById("feed-friends-view").classList.remove("hidden");
+      document.getElementById("feed-posts-view").classList.add("hidden");
+      document.getElementById("feed-sort-wrap").classList.add("hidden");
+      feedSubFriends.className = "px-4 py-1.5 rounded-lg text-sm font-medium bg-[#5865f2] text-white transition";
+      feedSubPosts.className = "px-4 py-1.5 rounded-lg text-sm font-medium text-[#949ba4] hover:text-white transition";
+    });
+
+    document.querySelectorAll(".feed-sort-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        feedSort = btn.dataset.sort;
+        document.querySelectorAll(".feed-sort-btn").forEach(b => {
+          const active = b.dataset.sort === feedSort;
+          b.className = active
+            ? "feed-sort-btn px-3 py-1 rounded-lg bg-white/10 text-white font-medium"
+            : "feed-sort-btn px-3 py-1 rounded-lg text-[#949ba4] hover:text-white font-medium";
+        });
+        renderPosts();
+      });
+    });
+
+    document.getElementById("create-post-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("post-title").value.trim();
+      const tag = document.getElementById("post-tag").value.trim().replace(/^#/, "") || "general";
+      const content = document.getElementById("post-content").value.trim();
+      if (!content) return;
+      try {
+        await addDoc(collection(db, "posts"), {
+          title,
+          tag,
+          content,
+          authorId: currentUser.rcId,
+          upvotes: [],
+          downvotes: [],
+          comments: [],
+          createdAt: serverTimestamp()
+        });
+        document.getElementById("create-post-form").reset();
+        showToast("Пост опубликован", "success");
+      } catch (err) {
+        showFirebaseError(err);
+      }
+    });
+
+    function renderPosts() {
+      const el = document.getElementById("posts-list");
+      if (!postsList.length) {
+        el.innerHTML = `<div class="rc-card rounded-2xl p-8 text-center text-sm text-[#949ba4]">Постов пока нет. Создайте первый!</div>`;
+        return;
+      }
+
+      const sorted = [...postsList];
+      if (feedSort === "popular") {
+        sorted.sort((a, b) => {
+          const sa = (a.upvotes?.length || 0) - (a.downvotes?.length || 0);
+          const sb = (b.upvotes?.length || 0) - (b.downvotes?.length || 0);
+          return sb - sa;
+        });
+      }
+
+      el.innerHTML = sorted.map(p => {
+        const author = usersMap.get(p.authorId) || { displayName: p.authorId, username: "", avatar: null, verify: "none" };
+        const up = p.upvotes || [];
+        const down = p.downvotes || [];
+        const score = up.length - down.length;
+        const myUp = up.includes(currentUser.rcId);
+        const myDown = down.includes(currentUser.rcId);
+        const canDel = p.authorId === currentUser.rcId || currentUser.role === "creator";
+        const comments = p.comments || [];
+
+        return `
+          <article class="rc-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${renderAvatarHtml(author.avatar, (author.displayName || "?")[0], "w-9 h-9 text-base")}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-sm font-semibold truncate">${escapeHtml(author.displayName)}</span>
+                    ${getBadgeSvg(author.verify)}
+                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-[#949ba4] font-mono">r/${escapeHtml(p.tag || "general")}</span>
+                  </div>
+                  <div class="text-[11px] text-[#949ba4] font-mono">${escapeHtml(p.authorId)}</div>
+                </div>
+              </div>
+              ${canDel ? `
+                <button data-del-post="${escapeHtml(p.id)}" class="p-1.5 rounded-lg hover:bg-red-500/20 text-[#949ba4] hover:text-red-400" title="Удалить пост">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                </button>` : ""}
+            </div>
+
+            ${p.title ? `<h3 class="text-base font-bold">${escapeHtml(p.title)}</h3>` : ""}
+            <p class="text-sm text-[#dbdee1] whitespace-pre-wrap break-words">${escapeHtml(p.content)}</p>
+
+            <div class="flex items-center gap-2 pt-1 border-t border-white/5">
+              <button data-vote-post="${escapeHtml(p.id)}" data-vote-dir="up" class="px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 border transition ${myUp ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-300" : "bg-black/20 border-white/10 text-[#949ba4] hover:text-white"}">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+                <span>${up.length}</span>
+              </button>
+              <span class="text-xs font-mono text-[#949ba4] min-w-[20px] text-center">${score}</span>
+              <button data-vote-post="${escapeHtml(p.id)}" data-vote-dir="down" class="px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 border transition ${myDown ? "bg-red-500/20 border-red-400/50 text-red-300" : "bg-black/20 border-white/10 text-[#949ba4] hover:text-white"}">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                <span>${down.length}</span>
+              </button>
+              <span class="text-xs text-[#949ba4] ml-2">Комментарии: ${comments.length}</span>
+            </div>
+
+            <!-- Comments Thread -->
+            <div class="space-y-2 pt-2">
+              ${comments.map(c => {
+                const cu = usersMap.get(c.authorId) || { displayName: c.authorName || c.authorId, verify: "none" };
+                return `
+                  <div class="pl-3 border-l-2 border-white/10 text-xs space-y-0.5">
+                    <div class="flex items-center gap-1">
+                      <span class="font-semibold">${escapeHtml(cu.displayName)}</span>
+                      ${getBadgeSvg(cu.verify)}
+                    </div>
+                    <div class="text-[#dbdee1] break-words">${escapeHtml(c.text)}</div>
+                  </div>
+                `;
+              }).join("")}
+              <form data-comment-form="${escapeHtml(p.id)}" class="flex items-center gap-2 pt-1">
+                <input type="text" required placeholder="Написать комментарий..." class="rc-input flex-1 px-3 py-1.5 rounded-lg text-xs" />
+                <button type="submit" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium transition">Отправить</button>
+              </form>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      el.querySelectorAll("[data-del-post]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          await deleteDoc(doc(db, "posts", btn.dataset.delPost));
+          showToast("Пост удалён");
+        });
+      });
+
+      el.querySelectorAll("[data-vote-post]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const postId = btn.dataset.votePost;
+          const dir = btn.dataset.voteDir;
+          const ref = doc(db, "posts", postId);
+          const snap = await getDoc(ref);
+          if (!snap.exists()) return;
+          const data = snap.data();
+          let up = new Set(data.upvotes || []);
+          let down = new Set(data.downvotes || []);
+          if (dir === "up") {
+            if (up.has(currentUser.rcId)) up.delete(currentUser.rcId);
+            else { up.add(currentUser.rcId); down.delete(currentUser.rcId); }
+          } else {
+            if (down.has(currentUser.rcId)) down.delete(currentUser.rcId);
+            else { down.add(currentUser.rcId); up.delete(currentUser.rcId); }
+          }
+          await updateDoc(ref, { upvotes: Array.from(up), downvotes: Array.from(down) });
+        });
+      });
+
+      el.querySelectorAll("[data-comment-form]").forEach(form => {
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const postId = form.dataset.commentForm;
+          const input = form.querySelector("input");
+          const text = input.value.trim();
+          if (!text) return;
+          input.value = "";
+          await updateDoc(doc(db, "posts", postId), {
+            comments: arrayUnion({
+              authorId: currentUser.rcId,
+              authorName: currentUser.displayName,
+              text,
+              createdAt: Date.now()
+            })
+          });
+        });
+      });
+    }
+
+    // Friend Finder Form
+    document.getElementById("friend-card-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const bio = document.getElementById("friend-card-bio").value.trim();
+      if (!bio) return;
+      try {
+        await setDoc(doc(db, "friend_cards", currentUser.rcId), {
+          rcId: currentUser.rcId,
+          bio,
+          updatedAt: serverTimestamp()
+        });
+        showToast("Анкета опубликована в «Поиске дружбы»", "success");
+      } catch (err) {
+        showFirebaseError(err);
+      }
+    });
+
+    function renderFriendCards() {
+      const myCard = friendCardsList.find(c => c.rcId === currentUser.rcId);
+      const statusEl = document.getElementById("friend-card-status");
+      if (myCard) {
+        statusEl.textContent = "Опубликована";
+        statusEl.className = "text-xs text-emerald-400";
+        if (!document.getElementById("friend-card-bio").value) {
+          document.getElementById("friend-card-bio").value = myCard.bio || "";
+        }
+      } else {
+        statusEl.textContent = "Не опубликована";
+        statusEl.className = "text-xs text-[#949ba4]";
+      }
+
+      const el = document.getElementById("friend-cards-list");
+      if (!friendCardsList.length) {
+        el.innerHTML = `<div class="sm:col-span-2 rc-card rounded-2xl p-8 text-center text-sm text-[#949ba4]">Анкет пока нет. Опубликуйте свою!</div>`;
+        return;
+      }
+
+      const myFriends = new Set(currentUser.friends || []);
+      el.innerHTML = friendCardsList.map(c => {
+        const u = usersMap.get(c.rcId) || { displayName: c.rcId, username: "", avatar: null, verify: "none" };
+        const isMe = c.rcId === currentUser.rcId;
+        const isFriend = myFriends.has(c.rcId);
+        return `
+          <div class="rc-card rounded-2xl p-4 flex flex-col gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${renderAvatarHtml(u.avatar, (u.displayName || "?")[0], "w-11 h-11 text-xl")}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm font-semibold truncate">${escapeHtml(u.displayName)}</span>
+                  ${getBadgeSvg(u.verify)}
+                </div>
+                <div class="text-[11px] text-[#949ba4] font-mono truncate">${escapeHtml(c.rcId)}</div>
+              </div>
+            </div>
+            <p class="text-xs text-[#dbdee1] flex-1 break-words">${escapeHtml(c.bio)}</p>
+            ${isMe ? `<span class="text-[11px] text-[#949ba4]">Это ваша анкета</span>` : `
+              <div class="flex items-center gap-2">
+                <button data-add-friend="${escapeHtml(c.rcId)}" class="flex-1 py-1.5 rounded-lg text-xs font-medium transition ${isFriend ? "bg-emerald-600/25 text-emerald-300 border border-emerald-500/30" : "rc-btn-accent"}">${isFriend ? "В друзьях" : "Добавить"}</button>
+                <button data-dm-user="${escapeHtml(c.rcId)}" class="flex-1 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium transition">Написать</button>
+              </div>
+            `}
+          </div>
+        `;
+      }).join("");
+
+      el.querySelectorAll("[data-add-friend]").forEach(btn => {
+        btn.addEventListener("click", () => addFriend(btn.dataset.addFriend));
+      });
+      el.querySelectorAll("[data-dm-user]").forEach(btn => {
+        btn.addEventListener("click", () => startDM(btn.dataset.dmUser));
+      });
+    }
+
+    // =====================================================
+    // 9. FRIENDS
+    // =====================================================
+    async function addFriend(targetRcId) {
+      if (!targetRcId || targetRcId === currentUser.rcId) return;
+      try {
+        const uSnap = await getDoc(doc(db, "users", targetRcId));
+        if (!uSnap.exists()) return showToast(`Пользователь ${targetRcId} не найден`, "error");
+        await updateDoc(doc(db, "users", currentUser.rcId), {
+          friends: arrayUnion(targetRcId)
+        });
+        showToast("Добавлен в друзья", "success");
+      } catch (err) {
+        showFirebaseError(err);
+      }
+    }
+
+    document.getElementById("add-friend-by-id-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("add-friend-rcid-input");
+      await addFriend(input.value.trim());
+      input.value = "";
+    });
+
+    function renderFriends() {
+      const el = document.getElementById("friends-list");
+      const friends = currentUser?.friends || [];
+      if (!friends.length) {
+        el.innerHTML = `<div class="sm:col-span-2 rc-card rounded-2xl p-8 text-center text-sm text-[#949ba4]">Список друзей пуст. Найдите друзей в «Ленте» → «Поиск дружбы» или добавьте по RcID.</div>`;
+        return;
+      }
+      el.innerHTML = friends.map(fid => {
+        const u = usersMap.get(fid) || { displayName: fid, username: "", avatar: null, verify: "none" };
+        return `
+          <div class="rc-card rounded-2xl p-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              ${renderAvatarHtml(u.avatar, (u.displayName || "?")[0], "w-10 h-10 text-lg")}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm font-semibold truncate">${escapeHtml(u.displayName)}</span>
+                  ${getBadgeSvg(u.verify)}
+                </div>
+                <div class="text-[11px] font-mono text-[#949ba4] truncate">${escapeHtml(fid)}</div>
+              </div>
+            </div>
+            <button data-friend-dm="${escapeHtml(fid)}" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium shrink-0 transition">Написать</button>
+          </div>
+        `;
+      }).join("");
+      el.querySelectorAll("[data-friend-dm]").forEach(btn => {
+        btn.addEventListener("click", () => startDM(btn.dataset.friendDm));
+      });
+    }
+
+    // =====================================================
+    // 10. SETTINGS & CREATOR ADMIN PANEL
+    // =====================================================
+    function renderSettingsProfile() {
+      if (!currentUser) return;
+      document.getElementById("settings-rcid-label").textContent = currentUser.rcId;
+      document.getElementById("settings-display").value = currentUser.displayName || "";
+      document.getElementById("settings-username").value = "@" + (currentUser.username || "");
+      document.getElementById("settings-bio").value = currentUser.bio || "";
+      settingsAvatar = currentUser.avatar || { type: "emoji", value: "R" };
+      document.getElementById("settings-avatar-preview").innerHTML = renderAvatarHtml(settingsAvatar, "R", "w-16 h-16 text-3xl");
+    }
+
+    document.getElementById("copy-rcid-btn").addEventListener("click", () => {
+      if (currentUser) copyText(currentUser.rcId);
+    });
+
+    document.getElementById("profile-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const displayName = document.getElementById("settings-display").value.trim();
+      const bio = document.getElementById("settings-bio").value.trim();
+      if (!displayName) return;
+      try {
+        await updateDoc(doc(db, "users", currentUser.rcId), {
+          displayName,
+          bio,
+          avatar: settingsAvatar
+        });
+        showToast("Профиль обновлён", "success");
+      } catch (err) {
+        showFirebaseError(err);
+      }
+    });
+
+    document.getElementById("admin-verify-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const targetRcId = document.getElementById("admin-target-rcid").value.trim();
+      const verifyType = document.getElementById("admin-verify-type").value;
+      try {
+        const ref = doc(db, "users", targetRcId);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) return showToast(`Пользователь ${targetRcId} не найден`, "error");
+        await updateDoc(ref, { verify: verifyType });
+        showToast(`Верификация обновлена для ${targetRcId}`, "success");
+        document.getElementById("admin-target-rcid").value = "";
+      } catch (err) {
+        showFirebaseError(err);
+      }
+    });
+
+    // =====================================================
+    // 11. BOOTSTRAP
+    // =====================================================
+    window.addEventListener("load", async () => {
+      loadTheme();
+      const savedId = localStorage.getItem("redchat_session_rcid");
+      if (savedId) {
+        try {
+          const snap = await getDoc(doc(db, "users", savedId));
+          if (snap.exists()) {
+            currentUser = snap.data();
+            enterApp();
+            return;
+          }
+        } catch (err) {
+          showFirebaseError(err);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
